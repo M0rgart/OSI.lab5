@@ -13,6 +13,8 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    int method = 0;
+
     char line[256];
     int status = 0;
     while (fgets(line, sizeof(line), stdin) != NULL) {
@@ -48,6 +50,9 @@ int main(int argc, char **argv) {
                 continue;
             }
             printf("Base 2: %s\n", translation(value));
+        } else if (command == 0) {
+            method = (method + 1) % 2;
+            SetGcfMethod(method + 1);
         } else {
             fprintf(stderr, "Unknown command.\n");
             status = 1;
