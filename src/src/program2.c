@@ -1,79 +1,78 @@
 #include <windows.h>
-#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 typedef void (*set_method_fn)(int);
-typedef float (*sin_integral_fn)(float, float, float);
-typedef int (*prime_count_fn)(int, int);
+typedef int (*gcf_fn)(int, int);
+typedef char *(*translation_fn)(long);
 
 static int current_method = 1;
-static HMODULE integral_library;
-static HMODULE primes_library;
-static set_method_fn set_integral_method;
-static sin_integral_fn integral;
-static set_method_fn set_prime_method;
-static prime_count_fn primes;
+static HMODULE gcf_library;
+static HMODULE translation_library;
+static set_method_fn set_gcf_method;
+static gcf_fn gcf;
+static set_method_fn set_translation_method;
+static translation_fn translate;
 
 static void usage(const char *name) {
-    fprintf(stderr, "Usage: %s\nCommands: 0, 1 A B e, 2 A B\n", name);
+    fprintf(stderr, "Usage: %s\nCommands: 0, 1 A B (GCF), 2 X (translation)\n", name);
 }
 
-static int load_integral(void) {
-    if (integral != NULL) return 1;
+static int load_gcf(void) {
+    if (gcf != NULL) return 1;
 
-    HMODULE library = LoadLibraryA(".\\integral.dll");
+    HMODULE library = LoadLibraryA(".\\gcf.dll");
     if (library == NULL) {
-        fprintf(stderr, "Could not load integral.dll (Windows error %lu).\n",
+        fprintf(stderr, "Could not load gcf.dll (Windows error %lu).\n",
                 (unsigned long)GetLastError());
         return 0;
     }
 
-    FARPROC method_address = GetProcAddress(library, "SetIntegralMethod");
-    FARPROC integral_address = GetProcAddress(library, "SinIntegral");
+    FARPROC method_address = GetProcAddress(library, "SetGcfMethod");
+    FARPROC function_address = GetProcAddress(library, "GCF");
     if (method_address == NULL) {
-        fprintf(stderr, "Function SetIntegralMethod not found in integral.dll.\n");
-    } else if (integral_address == NULL) {
-        fprintf(stderr, "Function SinIntegral not found in integral.dll.\n");
+        fprintf(stderr, "Function SetGcfMethod not found in gcf.dll.\n");
+    } else if (function_address == NULL) {
+        fprintf(stderr, "Function GCF not found in gcf.dll.\n");
     }
-    if (method_address == NULL || integral_address == NULL) {
+    if (method_address == NULL || function_address == NULL) {
         FreeLibrary(library);
         return 0;
     }
 
-    memcpy(&set_integral_method, &method_address, sizeof(set_integral_method));
-    memcpy(&integral, &integral_address, sizeof(integral));
-    integral_library = library;
-    set_integral_method(current_method);
+    memcpy(&set_gcf_method, &method_address, sizeof(set_gcf_method));
+    memcpy(&gcf, &function_address, sizeof(gcf));
+    gcf_library = library;
+    set_gcf_method(current_method);
     return 1;
 }
 
-static int load_primes(void) {
-    if (primes != NULL) return 1;
+static int load_translation(void) {
+    if (translate != NULL) return 1;
 
-    HMODULE library = LoadLibraryA(".\\primes.dll");
+    HMODULE library = LoadLibraryA(".\\translation.dll");
     if (library == NULL) {
-        fprintf(stderr, "Could not load primes.dll (Windows error %lu).\n",
+        fprintf(stderr, "Could not load translation.dll (Windows error %lu).\n",
                 (unsigned long)GetLastError());
         return 0;
     }
 
-    FARPROC method_address = GetProcAddress(library, "SetPrimeMethod");
-    FARPROC primes_address = GetProcAddress(library, "PrimeCount");
+    FARPROC method_address = GetProcAddress(library, "SetTranslationMethod");
+    FARPROC function_address = GetProcAddress(library, "translation");
     if (method_address == NULL) {
-        fprintf(stderr, "Function SetPrimeMethod not found in primes.dll.\n");
-    } else if (primes_address == NULL) {
-        fprintf(stderr, "Function PrimeCount not found in primes.dll.\n");
+        fprintf(stderr, "Function SetTranslationMethod not found in translation.dll.\n");
+    } else if (function_address == NULL) {
+        fprintf(stderr, "Function translation not found in translation.dll.\n");
     }
-    if (method_address == NULL || primes_address == NULL) {
+    if (method_address == NULL || function_address == NULL) {
         FreeLibrary(library);
         return 0;
     }
 
-    memcpy(&set_prime_method, &method_address, sizeof(set_prime_method));
-    memcpy(&primes, &primes_address, sizeof(primes));
-    primes_library = library;
-    set_prime_method(current_method);
+    memcpy(&set_translation_method, &method_address, sizeof(set_translation_method));
+    memcpy(&translate, &function_address, sizeof(translate));
+    translation_library = library;
+    set_translation_method(current_method);
     return 1;
 }
 
@@ -103,52 +102,46 @@ int main(int argc, char **argv) {
                 continue;
             }
             current_method = current_method == 1 ? 2 : 1;
-            if (set_integral_method != NULL) set_integral_method(current_method);
-            if (set_prime_method != NULL) set_prime_method(current_method);
+            if (set_gcf_method != NULL) set_gcf_method(current_method);
+            if (set_translation_method != NULL) set_translation_method(current_method);
             printf("Method: %d\n", current_method);
         } else if (command == 1) {
-            float a, b, e;
-            if (sscanf(line, "%d %f %f %f %c", &command, &a, &b, &e, &extra) != 4) {
-                fprintf(stderr, "Invalid command. Use: 1 A B e\n");
-                status = 1;
-                continue;
-            }
-            if (!load_integral()) {
-                status = 1;
-                continue;
-            }
-            float result = integral(a, b, e);
-            if (isnan(result)) {
-                fprintf(stderr, "Invalid integral arguments.\n");
-                status = 1;
-                continue;
-            }
-            printf("Integral: %.8f\n", result);
-        } else if (command == 2) {
             int a, b;
             if (sscanf(line, "%d %d %d %c", &command, &a, &b, &extra) != 3) {
-                fprintf(stderr, "Invalid command. Use: 2 A B\n");
+                fprintf(stderr, "Invalid command. Use: 1 A B\n");
                 status = 1;
                 continue;
             }
-            if (!load_primes()) {
+            if (!load_gcf()) {
                 status = 1;
                 continue;
             }
-            int result = primes(a, b);
+            int result = gcf(a, b);
             if (result < 0) {
-                fprintf(stderr, "Invalid interval or sieve interval is too large.\n");
+                fprintf(stderr, "GCF arguments must be non-negative.\n");
                 status = 1;
                 continue;
             }
-            printf("Prime count: %d\n", result);
+            printf("GCF: %d\n", result);
+        } else if (command == 2) {
+            long value;
+            if (sscanf(line, "%d %ld %c", &command, &value, &extra) != 2) {
+                fprintf(stderr, "Invalid command. Use: 2 X\n");
+                status = 1;
+                continue;
+            }
+            if (!load_translation()) {
+                status = 1;
+                continue;
+            }
+            printf("Base %d: %s\n", current_method == 1 ? 2 : 3, translate(value));
         } else {
             fprintf(stderr, "Unknown command.\n");
             status = 1;
         }
     }
 
-    if (integral_library != NULL) FreeLibrary(integral_library);
-    if (primes_library != NULL) FreeLibrary(primes_library);
+    if (gcf_library != NULL) FreeLibrary(gcf_library);
+    if (translation_library != NULL) FreeLibrary(translation_library);
     return status;
 }

@@ -1,49 +1,57 @@
-#include "integral.h"
-#include "primes.h"
-#include <math.h>
+#include "gcf.h"
+#include "translation.h"
 #include <stdio.h>
-#include <stdlib.h>
 
-static void usage(const char *name) {
-    fprintf(stderr,
-            "Usage:\n"
-            "  %s 1 <A> <B> <e>  (integral of sin(x))\n"
-            "  %s 2 <A> <B>      (prime count)\n",
-            name, name);
+static void usage(void) {
+    fprintf(stderr, "Commands: 1 A B (GCF), 2 X (binary translation)\n");
 }
 
 int main(int argc, char **argv) {
-    if (argc < 2) {
-        usage(argv[0]);
+    (void)argv;
+    if (argc != 1) {
+        usage();
         return 1;
     }
 
-    int function = atoi(argv[1]);
-    if (function == 1 && argc == 5) {
-        SetIntegralMethod(1);
-        float a = strtof(argv[2], NULL);
-        float b = strtof(argv[3], NULL);
-        float e = strtof(argv[4], NULL);
-        float result = SinIntegral(a, b, e);
-        if (isnan(result)) {
-            fprintf(stderr, "Invalid integral arguments.\n");
-            return 1;
+    char line[256];
+    int status = 0;
+    while (fgets(line, sizeof(line), stdin) != NULL) {
+        int command;
+        char extra;
+        if (sscanf(line, "%d", &command) != 1) {
+            if (line[0] != '\n' && line[0] != '\0') {
+                fprintf(stderr, "Invalid command.\n");
+                status = 1;
+            }
+            continue;
         }
-        printf("Integral: %.8f\n", result);
-        return 0;
-    }
 
-    if (function == 2 && argc == 4) {
-        SetPrimeMethod(1);
-        int result = PrimeCount(atoi(argv[2]), atoi(argv[3]));
-        if (result < 0) {
-            fprintf(stderr, "Invalid interval or sieve interval is too large.\n");
-            return 1;
+        if (command == 1) {
+            int a, b;
+            if (sscanf(line, "%d %d %d %c", &command, &a, &b, &extra) != 3) {
+                fprintf(stderr, "Invalid command. Use: 1 A B\n");
+                status = 1;
+                continue;
+            }
+            int result = GCF(a, b);
+            if (result < 0) {
+                fprintf(stderr, "GCF arguments must be non-negative.\n");
+                status = 1;
+                continue;
+            }
+            printf("GCF: %d\n", result);
+        } else if (command == 2) {
+            long value;
+            if (sscanf(line, "%d %ld %c", &command, &value, &extra) != 2) {
+                fprintf(stderr, "Invalid command. Use: 2 X\n");
+                status = 1;
+                continue;
+            }
+            printf("Base 2: %s\n", translation(value));
+        } else {
+            fprintf(stderr, "Unknown command.\n");
+            status = 1;
         }
-        printf("Prime count: %d\n", result);
-        return 0;
     }
-
-    usage(argv[0]);
-    return 1;
+    return status;
 }
